@@ -11,7 +11,7 @@ import re
 import sys
 from pathlib import Path
 
-DASHES = "—–"
+DASHES = "\u2014\u2013"  # em and en dash, as escapes so this file holds none
 PROSE = {".md", ".markdown", ".txt", ".text", ".rst"}
 
 

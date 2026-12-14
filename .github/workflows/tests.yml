@@ -24,8 +24,8 @@ jobs:
         shell: python
         run: |
           import pathlib, sys
-          bad = [f"{p}:{i}" for p in pathlib.Path(".").rglob("*") if p.is_file() and ".git" not in p.parts
+          bad = [f"{p}:{i}" for p in pathlib.Path(".").rglob("*") if p.is_file() and not {".git", "__pycache__"} & set(p.parts) and p.suffix != ".pyc"
                  for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1)
-                 if "—" in line or "–" in line]
+                 if "\u2014" in line or "\u2013" in line]
           print("\n".join(bad))
           sys.exit(1 if bad else 0)
