@@ -2,9 +2,12 @@
 
   python style_tool.py stats FILE [FILE ...]
       Numbers for the samples: length, rhythm, punctuation, openers, signature words.
-  python style_tool.py check DRAFT --samples FILE [FILE ...] [--min N] [--max N]
-      Compares the draft to the samples. Exit 1 on a hard problem (em or en dash by default,
-      word count outside limits, copied wording, or several machine phrases). Metric drift is a warning.
+  python style_tool.py check DRAFT [--samples FILE ...] [--source FILE] [--min N] [--max N]
+      Exit 1 on a hard problem: an em or en dash, a word count outside limits, wording copied from a
+      sample, three or more machine tells (phrases and sentence shapes the writer does not use), or,
+      with --source, a number, URL, email or quotation lost or added. Lost hedges, lost negations,
+      new certainty words and new names are warnings. Metric drift is a warning.
+      Without --samples it is an audit: every machine tell is listed with the line it is on.
 
   python style_tool.py scrub DRAFT [--out FILE]
       Rewrites em and en dashes as commas (or 'to' between numbers). Idempotent. In place unless --out.
@@ -34,7 +37,27 @@ AI_PHRASES = [
     "multifaceted", "game-changer", "game changer", "seamless", "robust", "plays a crucial role", "plays a vital role",
     "in conclusion", "furthermore", "moreover", "not only", "a myriad of", "embark", "unlock the",
     "let's dive", "dive into", "at the end of the day", "in summary",
+    "here's the thing", "the truth is", "the reality is", "let that sink in", "make no mistake",
+    "a testament", "stands as", "serves as a", "in an era", "rich history", "nestled", "vibrant",
+    "i hope this helps", "great question", "it's worth noting",
 ]
+
+# Sentence shapes that mark machine text. Each is judged against how often the writer's own samples use it.
+SHAPES = {
+    "'not X but Y' contrast": r"\bnot (?:just|only|merely|simply|about|because)\b[^.!?\n]{0,80}?\b(?:but|it's|it is)\b"
+                               r"|\b(?:it's not|it is not|this isn't|this is not|that's not|that is not)\b[^.!?\n]{1,60}[.;,]\s+(?:it's|it is|this is|that's)\b",
+    "short question answered at once": r"(?:^|(?<=[.!?]\s))[A-Z]\w*(?:\s+\w+){0,3}\?\s+(?=[A-Z])",
+    "trailing '-ing' benefit clause": r",\s+(?:allowing|enabling|ensuring|helping|making it|highlighting|underscoring|reflecting|showcasing|fostering|paving|empowering)\b",
+    "list of three": r"\b\w+(?:\s+\w+)?,\s+\w+(?:\s+\w+)?,?\s+and\s+\w+",
+    "one-line dramatic paragraph": None,  # counted in shape_hits
+}
+CLOSER = re.compile(r"^\W*(?:in short|in summary|to sum up|to summarize|overall|ultimately|in the end|all in all|at the end of the day"
+                    r"|in conclusion|the bottom line|keep in mind|remember|note that|that's why|that is why|so,? in the end)\b", re.I)
+NUMBER_WORDS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
+NEGATION = re.compile(r"\b(?:not|no|never|none|nobody|nothing|neither|nor|without|cannot)\b|n't\b", re.I)
+HEDGE = re.compile(r"\b(?:may|might|could|perhaps|possibly|probably|likely|unlikely|suggests?|suggested|appears?|seems?|roughly|approximately)\b", re.I)
+BOOSTER = re.compile(r"\b(?:proves?|proven|definitely|certainly|clearly|undeniabl\w*|always|guarantee[sd]?|without a doubt|no doubt)\b", re.I)
+LINK = re.compile(r"https?://[^\s)>\]]+|www\.[^\s)>\]]+|[\w.+-]+@[\w-]+\.[\w.]+")
 
 
 def norm(text):
@@ -118,54 +141,155 @@ def lifted(draft, sample, minimum):
     return runs
 
 
+def paragraphs(text):
+    return [p.strip() for p in re.split(r"\n\s*\n", text) if words(p)]
+
+
+def last_paragraph_closer(text):
+    paras = paragraphs(text)
+    return bool(paras) and len(paras) > 1 and bool(CLOSER.match(paras[-1]))
+
+
+def shape_hits(text):
+    """Return {shape: [snippets]} for each machine sentence shape in the text."""
+    hits = {}
+    for name, rx in SHAPES.items():
+        if rx:
+            flags = re.M if name.startswith("short") else re.M | re.I
+            found = [m.group(0).strip() for m in re.finditer(rx, text, flags)]
+        else:  # a paragraph of six words or fewer, ending in a full stop, between longer paragraphs
+            paras = paragraphs(text)
+            found = [p for p in paras[1:] if len(words(p)) <= 6 and p.rstrip().endswith((".", "!")) and len(paras) > 2]
+        if found:
+            hits[name] = found
+    if last_paragraph_closer(text):
+        hits["summary or caveat closer"] = [paragraphs(text)[-1][:60]]
+    return hits
+
+
+def tells(draft, sample_texts, source=""):
+    """Machine tells in the draft that the writer's samples (and the source) do not account for."""
+    low_s, low_d, low_src = "\n".join(sample_texts).lower(), draft.lower(), source.lower()
+    out = [f"phrase '{p}'" for p in AI_PHRASES if p in low_d and p not in low_s and p not in low_src]
+    dw = max(len(words(draft)), 1)
+    sw = sum(len(words(t)) for t in sample_texts)
+    sample_hits = [shape_hits(t) for t in sample_texts]
+    for name, found in shape_hits(draft).items():
+        if name == "summary or caveat closer":
+            share = sum(1 for h in sample_hits if name in h) / len(sample_texts) if sample_texts else 0
+            if share >= 0.34 or CLOSER.match(paragraphs(source)[-1] if paragraphs(source) else ""):
+                continue
+        else:
+            rate = sum(len(h.get(name, [])) for h in sample_hits) * 1000 / sw if sw else 0
+            minimum = 2 if name == "list of three" else 1
+            expected = rate * dw / 1000  # how many the writer would use in a piece this long
+            if len(found) < minimum or (rate and len(found) <= max(2 * expected, 1)):
+                continue
+        out.append(f"shape {name}: '{found[0][:70]}'" + (f" (+{len(found) - 1} more)" if len(found) > 1 else ""))
+    return out
+
+
+def number_set(text, spelled):
+    found = {n.replace(",", "") for n in re.findall(r"\d+(?:,\d{3})*(?:\.\d+)?", text)}
+    if spelled:
+        found |= {NUMBER_WORDS[w] for w in words_lower(text) if w in NUMBER_WORDS}
+    return found
+
+
+def facts(source, draft):
+    """Compare what a rewrite must keep. Returns (hard, warn)."""
+    hard, warn = [], []
+    lost = number_set(source, False) - number_set(draft, True)
+    added = number_set(draft, False) - number_set(source, True)
+    hard += [f"the source's number {n} is missing" for n in sorted(lost)]
+    hard += [f"the draft adds the number {n}, which the source does not have" for n in sorted(added)]
+    strip = lambda xs: {x.rstrip(".,;:!?'\"").lower() for x in xs}
+    src_links, dr_links = strip(LINK.findall(source)), strip(LINK.findall(draft))
+    hard += [f"the source's link or address {x} is missing" for x in sorted(src_links - dr_links)]
+    hard += [f"the draft adds the link or address {x}" for x in sorted(dr_links - src_links)]
+    flat = lambda t: re.sub(r"\s+", " ", t).lower()
+    for q in re.findall(r'"([^"\n]{8,})"', source):
+        if flat(q) not in flat(draft):
+            hard.append(f"the quotation \"{q[:60]}\" is not kept word for word")
+    ns, nd = len(NEGATION.findall(source)), len(NEGATION.findall(draft))
+    if nd < ns:
+        warn.append(f"the source has {ns} negations (not, no, never, n't) and the draft {nd}. Check that no 'not' was lost")
+    elif nd > ns:
+        warn.append(f"the draft has {nd} negations and the source {ns}. A new 'not' line is often an added claim, such as 'That is not the case.'")
+    hs, hd = len(HEDGE.findall(source)), len(HEDGE.findall(draft))
+    if hd < hs:
+        warn.append(f"the source has {hs} hedges (may, might, suggests) and the draft {hd}. Check the draft is not more certain")
+    new_boost = {m.lower() for m in BOOSTER.findall(draft)} - {m.lower() for m in BOOSTER.findall(source)}
+    if new_boost:
+        warn.append("certainty words the source does not use: " + ", ".join(sorted(new_boost)))
+    src_vocab = set(words_lower(source))
+    names = set()
+    for sent in sentences(draft):
+        for w in words(sent)[1:]:
+            if w[0].isupper() and w != "I" and not w.startswith("I'") and w.lower() not in src_vocab:
+                names.add(w)
+    if names:
+        warn.append("names or capitalized terms the source does not have: " + ", ".join(sorted(names)) + ". Never add a person, place or source")
+    return hard, warn
+
+
 def cmd_stats(a):
     for k, v in measure(read(a.files)).items():
         print(f"{k}: {', '.join(v) if isinstance(v, list) else v}")
 
 
 def cmd_check(a):
-    samples, draft = read(a.samples), norm(Path(a.draft).read_text(encoding="utf-8", errors="replace"))
+    sample_texts = [read([f]) for f in a.samples]
+    samples, draft = "\n\n".join(sample_texts), norm(Path(a.draft).read_text(encoding="utf-8", errors="replace"))
     source = read([a.source]) if a.source else ""
-    ms, md = measure(samples), measure(draft)
+    md = measure(draft)
     hard, warn = [], []
     if md["dashes_per_1k"] > 0 and not a.allow_dashes:
         hard.append("draft has an em or en dash (run: style_tool.py scrub <draft>). Dashes are a leading sign of machine text, so the default is none")
     if a.min and md["words"] < a.min or a.max and md["words"] > a.max:
         hard.append(f"{md['words']} words, allowed {a.min or 0} to {a.max or 'any'}")
     source_words = " " + " ".join(words_lower(source)) + " "
-    for file in a.samples:
-        sample = read([file])
+    for file, sample in zip(a.samples, sample_texts):
         for run in lifted(draft, sample, 6):
             if f" {run} " not in source_words:
                 hard.append(f"copied word for word from {Path(file).name}: '{run}'. Reuse the move, not the sentence")
         for run in lifted(draft, sample, 4):
             if len(run.split()) < 6 and f" {run} " not in source_words:
                 warn.append(f"phrase taken from {Path(file).name}: '{run}'. Fine if it is a stock phrase, otherwise reword")
-    low_s, low_d, low_src = samples.lower(), draft.lower(), source.lower()
-    hits = [p for p in AI_PHRASES if p in low_d and p not in low_s and p not in low_src]
-    if len(hits) >= 3:
-        hard.append("machine-sounding phrases the writer never uses: " + ", ".join(f"'{p}'" for p in hits))
+    found = tells(draft, sample_texts, source)
+    whose = "the writer never uses" if sample_texts else "found"
+    if len(found) >= 3:
+        hard.append(f"{len(found)} machine tells {whose}: " + "; ".join(found))
     else:
-        warn += [f"machine-sounding phrase the writer never uses: '{p}' (fine if it is the topic's own term)" for p in hits]
-    if ms["words"] < 1500:
-        warn.append(f"only {ms['words']} sample words, so the numbers are rough")
-    rough = ms["words"] < 1500  # too little text for per-metric drift to mean anything
-    print(f"{'metric':26}{'samples':>10}{'draft':>10}")
-    for k, v in ms.items():
-        if isinstance(v, list) or k in ("words", "sentences"):
-            continue
-        d = md[k]
-        flag = ""
-        if not rough and v and abs(d - v) / abs(v) > 0.35 and max(abs(v), abs(d)) >= 1:
-            flag = "  <- off by more than 35%"
-            warn.append(f"{k}: samples {v}, draft {d}")
-        print(f"{k:26}{v:>10}{d:>10}{flag}")
+        warn += [f"machine tell {whose}: {t}" for t in found]
+    if source:
+        fh, fw = facts(source, draft)
+        hard += fh
+        warn += fw
+    if sample_texts:
+        ms = measure(samples)
+        rough = ms["words"] < 1500  # too little text for per-metric drift to mean anything
+        if rough:
+            warn.append(f"only {ms['words']} sample words, so the numbers are rough")
+        print(f"{'metric':26}{'samples':>10}{'draft':>10}")
+        for k, v in ms.items():
+            if isinstance(v, list) or k in ("words", "sentences"):
+                continue
+            d = md[k]
+            flag = ""
+            if not rough and v and abs(d - v) / abs(v) > 0.35 and max(abs(v), abs(d)) >= 1:
+                flag = "  <- off by more than 35%"
+                warn.append(f"{k}: samples {v}, draft {d}")
+            print(f"{k:26}{v:>10}{d:>10}{flag}")
     print(f"draft words: {md['words']}")
     for h in hard:
         print("HARD:", h)
     for x in warn:
         print("WARN:", x)
-    print("RESULT:", "FAIL" if hard else "PASS (code checks only; the fidelity gate and the blind lineup still decide)")
+    if sample_texts:
+        print("RESULT:", "FAIL" if hard else "PASS (code checks only; the fidelity gate and the blind lineup still decide)")
+    else:
+        print("RESULT:", "FAIL" if hard else "PASS (audit only: no samples, so voice was not compared)")
     sys.exit(1 if hard else 0)
 
 
@@ -205,7 +329,7 @@ if __name__ == "__main__":
     s.set_defaults(fn=cmd_stats)
     c = sub.add_parser("check")
     c.add_argument("draft")
-    c.add_argument("--samples", nargs="+", required=True)
+    c.add_argument("--samples", nargs="+", default=[])
     c.add_argument("--allow-dashes", action="store_true", help="only when the user explicitly asked to keep their dashes")
     c.add_argument("--source", help="the text being rewritten; wording from it is not blamed on the writer")
     c.add_argument("--min", type=int, default=0)
@@ -220,6 +344,6 @@ if __name__ == "__main__":
     for key in ("files", "samples"):
         if hasattr(a, key):
             setattr(a, key, [m for p in getattr(a, key) for m in (sorted(glob.glob(p)) if glob.has_magic(p) else [p])])
-            if not getattr(a, key):
+            if not getattr(a, key) and key == "files":
                 ap.error(f"no files match {key}")
     a.fn(a)

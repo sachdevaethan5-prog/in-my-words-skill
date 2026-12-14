@@ -19,6 +19,8 @@ Samples must be only the user's words, as plain UTF-8 text:
 - Leave out text under about 40 words unless it is a message batch or a short writing exercise the user did for this skill.
 - Writing produced in the interview follows [get-to-know-you.md](get-to-know-you.md): save only with permission, keep each response verbatim, and exclude prompts, interview answers, A/B options and generated reflections. Put `elicited` in the index note.
 - Put `edited-from-draft` in the index note for wording the user confirms they wrote while revising a draft and agrees to save. Exclude any surviving generated passage. If authorship cannot be separated, leave the piece out.
+- Be wary of recent, very polished pieces. If a piece reads like it already went through an AI tool (stock phrases, even rhythm, tidy closers), ask, or run `style_tool.py check <file>` with no samples and leave it out if it fails. Training on AI-polished text teaches the machine voice.
+- An AI draft next to the version the user rewrote by hand is the most useful evidence there is, because it shows exactly what they cut, add and change. Save only the user's version as a sample (tagged `edited-from-draft`), and record what they consistently changed as lessons in `LESSONS.md` (for example "cuts every opening sentence that restates the question").
 - Batch only pieces with the same register, language and origin.
 - Drop exact duplicates.
 

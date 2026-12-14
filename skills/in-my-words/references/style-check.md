@@ -17,9 +17,14 @@ Pass the samples of the draft's register, one path each (the tool matches runs a
 - any em or en dash (the default is none, whatever the samples show; run `python scripts/style_tool.py scrub <draft>` first, and use `--allow-dashes` only for a user who explicitly asked to keep theirs)
 - a word count outside limits the task gave (it has no default limits)
 - six or more words in a row copied from one sample, unless that wording occurs in the rewrite source
-- three or more machine-sounding phrases ("delve", "moreover", "plays a crucial role", and others) that neither the samples nor the source use
+- three or more machine tells that neither the samples nor the source account for. A tell is a phrase ("delve", "moreover", "plays a crucial role") or a sentence shape: a "not X but Y" contrast, a short question answered at once ("The result? ..."), a trailing "-ing" benefit clause (", allowing..."), stacked lists of three, a one-line dramatic paragraph, or a summary or caveat closer ("In short", "Overall", "Keep in mind"). A shape the writer uses about as often in their samples is theirs and is not counted, and a closer counts only if fewer than a third of their pieces end that way.
+- with `--source`: a number, link, email address or quotation of the source that the draft loses, or a number or link the draft adds. Spelled numbers count ("three" keeps "3").
 
-It warns, without failing, on one or two machine phrases, on shorter runs borrowed from a sample, and on metrics that drift more than 35 percent from the samples. With under 1,500 sample words it stops warning metric by metric and says the numbers are rough.
+With `--source` it also warns when the draft has fewer hedges than the source ("may" became a plain claim), certainty words the source lacks ("proves", "clearly"), more or fewer negations (a new "That is not the case." is usually an added claim), or capitalized names the source does not have. Treat each of those as a question for the fidelity gate, and cut what the source does not support.
+
+It warns, without failing, on one or two machine tells, on shorter runs borrowed from a sample, and on metrics that drift more than 35 percent from the samples. With under 1,500 sample words it stops warning metric by metric and says the numbers are rough.
+
+**Audit only.** When the user asks what sounds like AI in a text and does not want a rewrite, run `check <text>` with no `--samples` (add their samples if a library exists). Quote each flagged line, name the tell, and suggest the smallest fix. Do not rewrite unless asked.
 
 ## 2. Fidelity gate (a fresh reader, no samples)
 

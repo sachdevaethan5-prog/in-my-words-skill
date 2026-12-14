@@ -1,0 +1,31 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover tests -v
+      - name: No em or en dashes in the repo
+        shell: python
+        run: |
+          import pathlib, sys
+          bad = [f"{p}:{i}" for p in pathlib.Path(".").rglob("*") if p.is_file() and ".git" not in p.parts
+                 for i, line in enumerate(p.read_text(encoding="utf-8", errors="ignore").splitlines(), 1)
+                 if "—" in line or "–" in line]
+          print("\n".join(bad))
+          sys.exit(1 if bad else 0)

@@ -1,12 +1,14 @@
 """Run: python -m unittest discover tests   (from the repo root). Standard library only."""
+import json
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-TOOL = Path(__file__).resolve().parents[1] / "scripts" / "style_tool.py"
+TOOL = Path(__file__).resolve().parents[1] / "skills" / "in-my-words" / "scripts" / "style_tool.py"
 EM = "\u2014"
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
 SAMPLE = "I think planning saves time. I didn't plan at first, and it cost me. Now I make a list. It works.\n\nI'm still learning. It's slow, but I'll get there."
 
 
@@ -157,6 +159,75 @@ class StyleTool(unittest.TestCase):
         r = run("check", self.draft("I think a list helps me a lot. It works."), "--samples", str(self.d / "*.txt"))
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotEqual(run("stats", str(self.d / "nothing*.txt")).returncode, 0)
+
+    def write(self, name, text):
+        p = self.d / name
+        p.write_text(text, encoding="utf-8")
+        return p
+
+    def test_facts_lost_number_link_and_quote_fail(self):
+        src = self.write("src.txt", 'Sales rose 12% in 2025. See https://example.com/report. She said "we are not done yet" twice.')
+        r = run("check", self.draft("Sales rose a lot last year. She said we were close."), "--samples", self.sample, "--source", src)
+        self.assertEqual(r.returncode, 1)
+        for bit in ("number 12", "number 2025", "example.com/report", "quotation"):
+            self.assertIn(bit, r.stdout)
+
+    def test_facts_added_number_fails_but_spelled_number_is_kept(self):
+        src = self.write("src.txt", "We tried 3 times and it may work.")
+        ok = run("check", self.draft("We tried three times and it may work."), "--samples", self.sample, "--source", src)
+        self.assertEqual(ok.returncode, 0, ok.stdout)
+        bad = run("check", self.draft("We tried 3 times in 2024 and it may work."), "--samples", self.sample, "--source", src)
+        self.assertIn("adds the number 2024", bad.stdout)
+
+    def test_facts_warn_on_certainty_negation_and_names(self):
+        src = self.write("src.txt", "The study suggests the plan may help.")
+        r = run("check", self.draft("Dr Patel's study proves the plan helps. That is not the case for everyone."), "--samples", self.sample, "--source", src)
+        for bit in ("hedges", "proves", "negations", "Patel"):
+            self.assertIn(bit, r.stdout)
+
+    def test_machine_shapes_are_tells(self):
+        ai = ("This isn't about speed. It's about trust.\n\nThe result? Teams ship faster, allowing everyone to rest, ensuring calm, "
+              "and fostering joy, focus, and growth. Clarity, speed, and trust matter.\n\nAnd that changes everything.\n\n"
+              "In short, the plan works.")
+        r = run("check", self.draft(ai))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        for bit in ("not X but Y", "short question", "-ing", "list of three", "one-line", "closer"):
+            self.assertIn(bit, r.stdout)
+
+    def test_shapes_the_writer_uses_are_not_blamed(self):
+        habit = self.write("h.txt", "Is it hard? Yes. Is it worth it? Also yes.\n\n" + SAMPLE)
+        r = run("check", self.draft("Is it slow? A bit. I'm fine with it."), "--samples", habit)
+        self.assertNotIn("short question", r.stdout)
+
+    def test_closer_is_fine_when_the_writer_ends_that_way(self):
+        a = self.write("a.txt", "I tried it.\n\nOverall, it was fine.")
+        b = self.write("b.txt", "I went there.\n\nOverall, I liked it.")
+        r = run("check", self.draft("I read it twice.\n\nOverall, it holds up."), "--samples", a, b)
+        self.assertNotIn("closer", r.stdout)
+
+    def hook(self, path):
+        event = json.dumps({"tool_name": "Write", "tool_input": {"file_path": str(path)}})
+        return subprocess.run([sys.executable, str(TOOL.parent / "dash_hook.py")], input=event, capture_output=True, text=True, encoding="utf-8")
+
+    def test_hook_reports_dashes_in_prose_only(self):
+        bad = self.write("note.md", f"Fine line.\nIt works {EM} mostly.\n```\ncode {EM} ok\n```\nInline `a {EM} b` ok.\n")
+        r = self.hook(bad)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("line 2", r.stderr)
+        self.assertNotIn("4", r.stderr.split("line")[1].split(".")[0])
+        self.assertEqual(self.hook(self.write("ok.md", "No dashes here.")).returncode, 0)
+        self.assertEqual(self.hook(self.write("code.py", f"x = 1  # {EM}")).returncode, 0)
+        broken = subprocess.run([sys.executable, str(TOOL.parent / "dash_hook.py")], input="not json", capture_output=True, text=True)
+        self.assertEqual(broken.returncode, 0)
+
+    def test_real_writing_is_never_failed_for_tells(self):
+        """False-alarm gate: each fixture piece, checked against the same writer's other pieces, must not FAIL on tells."""
+        for writer in ("maya", "okafor", "theo"):
+            pieces = sorted((FIXTURES / writer / "samples").glob("*.txt")) + [FIXTURES / writer / "heldout.txt"]
+            for piece in pieces:
+                others = [p for p in pieces if p != piece]
+                r = run("check", piece, "--samples", *others)
+                self.assertNotIn("machine tells", r.stdout, f"{writer}/{piece.name}")
 
     def test_empty_inputs_do_not_crash(self):
         empty = self.d / "e.txt"

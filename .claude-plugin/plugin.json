@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "in-my-words",
+  "description": "Learns your voice from your own writing and makes any text, including AI output, sound like you wrote it. Checks every draft for meaning and voice.",
+  "version": "1.2.0",
+  "author": {
+    "name": "sachdevaethan5-prog",
+    "url": "https://github.com/sachdevaethan5-prog"
+  },
+  "homepage": "https://github.com/sachdevaethan5-prog/in-my-words-skill",
+  "repository": "https://github.com/sachdevaethan5-prog/in-my-words-skill",
+  "license": "MIT",
+  "keywords": ["writing", "writing-style", "voice", "humanizer", "rewrite", "ai-writing"]
+}

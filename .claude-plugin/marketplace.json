@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-marketplace.json",
+  "name": "in-my-words",
+  "owner": {
+    "name": "sachdevaethan5-prog",
+    "url": "https://github.com/sachdevaethan5-prog"
+  },
+  "description": "Install In My Words as a Claude Code plugin.",
+  "plugins": [
+    {
+      "name": "in-my-words",
+      "source": "./",
+      "description": "Learns your voice from your own writing and makes any text, including AI output, sound like you wrote it.",
+      "license": "MIT",
+      "keywords": ["writing", "writing-style", "voice", "humanizer", "rewrite", "ai-writing"]
+    }
+  ]
+}
