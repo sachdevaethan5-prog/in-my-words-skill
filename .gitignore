@@ -1,0 +1,4 @@
+# Your writing never belongs in this repo. Keep the library outside it.
+in-my-words-library/
+*-voice-library/
+__pycache__/
