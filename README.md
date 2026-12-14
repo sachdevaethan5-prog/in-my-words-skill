@@ -141,7 +141,7 @@ The script has 19 unit tests, covering dash handling, copied runs, machine phras
 
 The skill was also tested end to end with blind judges, who ranked shuffled, unlabeled rewrites by how likely each was the writer's own:
 
-- **Three small fictional writers (about 350 to 600 words of samples each):** a plain "rewrite this in their voice" baseline beat earlier versions of the skill every time. Those versions squeezed rewrites to the source's length and kept the source's stock phrasing. The workflow above (samples first, two drafts on different arcs, blind ranking) was rebuilt to fix that.
+- **Three small fictional writers (about 350 to 600 words of samples each):** a plain "rewrite this in their voice" baseline beat earlier versions of the skill every time. Those versions squeezed rewrites to the source's length and kept the source's stock phrasing. The workflow above (samples first, two drafts, one built on a sample's arc and one plain, blind ranking) was rebuilt to fix that.
 - **One real writer (about 2,850 words of academic samples):** an earlier version of the skill won its blind comparison, scoring 9 against 8 for the baseline.
 
 The current version has passed the code checks on real and fictional samples. A full blind comparison of this exact version against a clean baseline has not been run yet, so treat these numbers as early.
