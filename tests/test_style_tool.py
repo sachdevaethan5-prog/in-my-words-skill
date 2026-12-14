@@ -152,6 +152,12 @@ class StyleTool(unittest.TestCase):
         r3 = run("check", self.draft("Moreover it plays a crucial role, and we must delve into it."), "--samples", self.sample)
         self.assertEqual(r3.returncode, 1)
 
+    def test_unexpanded_glob_is_expanded(self):
+        (self.d / "s2.txt").write_text(SAMPLE, encoding="utf-8")
+        r = run("check", self.draft("I think a list helps me a lot. It works."), "--samples", str(self.d / "*.txt"))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotEqual(run("stats", str(self.d / "nothing*.txt")).returncode, 0)
+
     def test_empty_inputs_do_not_crash(self):
         empty = self.d / "e.txt"
         empty.write_text("", encoding="utf-8")

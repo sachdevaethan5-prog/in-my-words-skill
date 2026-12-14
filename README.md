@@ -99,7 +99,7 @@ Rules the skill follows with your library:
 - Only text you wrote goes in. AI drafts are never added. Wording you confirm you wrote while editing a draft can go in, tagged `edited-from-draft`.
 - Nothing from the library is sent anywhere or published without your say-so.
 
-How much do you need? A few hundred words gives a rough match. About 5,000 words gives a usable profile. 20,000 or more, across the kinds of writing you want help with, gives a strong one.
+How much do you need? More is better. A few hundred words gives a rough match, and a few thousand words of the kind of writing you want help with gives a much better one.
 
 ## The style check
 
@@ -137,14 +137,14 @@ in-my-words-skill/
 
 ## Tests and results
 
-The script has 19 unit tests, covering dash handling, copied runs, machine phrases, curly apostrophes, possessives and small libraries.
+The script has 20 unit tests, covering dash handling, copied runs, machine phrases, curly apostrophes, possessives, small libraries and file patterns on Windows.
 
 The skill was also tested end to end with blind judges, who ranked shuffled, unlabeled rewrites by how likely each was the writer's own:
 
 - **Three small fictional writers (about 350 to 600 words of samples each):** a plain "rewrite this in their voice" baseline beat earlier versions of the skill every time. Those versions squeezed rewrites to the source's length and kept the source's stock phrasing. The workflow above (samples first, two drafts, one built on a sample's arc and one plain, blind ranking) was rebuilt to fix that.
-- **One real writer (about 2,850 words of academic samples):** an earlier version of the skill won its blind comparison, scoring 9 against 8 for the baseline.
+- **One real writer (academic samples, with pieces held out that no writer saw):** an early version scored 9 against 8 for the baseline. A later version lost 3 of 4 blind lineups to the baseline; readers flagged a reused summary closer and over-built sentences. The current version adds the rules against both and won all 4 lineups on two new sources, with the baseline second. The fidelity reader passed every plain draft and marked each built draft "minor" for one added framing line, which the fidelity gate exists to catch and cut before delivery.
 
-The current version has passed the code checks on real and fictional samples. A full blind comparison of this exact version against a clean baseline has not been run yet, so treat these numbers as early.
+These are small tests: two sources and two readers per round. Treat them as a good sign, not proof, and trust your own read.
 
 Run the unit tests with:
 

@@ -2,7 +2,7 @@
 name: in-my-words
 description: Makes any text sound like the user actually wrote it. Learns from a pile of the user's own writing (papers, essays, emails, posts, messages, notes, the more the better), keeps it in a private voice library, then writes or rewrites anything in their voice, including AI output, drafts, replies, posts, bios, and assignments. Use whenever the user says "make this sound like me", "write this in my voice or style", "in my own words", "rewrite this so it doesn't sound like AI", "humanize this as me", or gives or points to samples of their writing to learn from, or asks to update their voice profile, or asks whether a draft sounds like them. Also use when the user asks to get to know them, learn their writing preferences, interview them about their voice, or remember a writing correction. Also use before drafting anything that will go out under the user's name when a voice library already exists.
 metadata:
-  version: "1.1.1"
+  version: "1.1.2"
 ---
 
 # In My Words

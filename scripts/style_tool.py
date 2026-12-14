@@ -12,6 +12,7 @@
 Counts are done by code so a model never has to eyeball them.
 """
 import argparse
+import glob
 import re
 import statistics
 import sys
@@ -215,4 +216,10 @@ if __name__ == "__main__":
     f.add_argument("--out")
     f.set_defaults(fn=cmd_scrub)
     a = ap.parse_args()
+    # Windows shells pass "*.txt" through unexpanded, so expand patterns here.
+    for key in ("files", "samples"):
+        if hasattr(a, key):
+            setattr(a, key, [m for p in getattr(a, key) for m in (sorted(glob.glob(p)) if glob.has_magic(p) else [p])])
+            if not getattr(a, key):
+                ap.error(f"no files match {key}")
     a.fn(a)
